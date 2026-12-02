@@ -48,7 +48,8 @@ const Revive = Schema.fromJsonString(
 )
 
 const LIST_REQUEST = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "terminal.list", params: { all: true } })
-const LIST_SCRIPT = `printf '%s\\n' '${LIST_REQUEST}' | hc connect | head -1`
+const HC_FOLDERS = "$HOME/.local/bin:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin"
+const LIST_SCRIPT = `PATH="${HC_FOLDERS}:$PATH"; printf '%s\\n' '${LIST_REQUEST}' | hc connect | head -1`
 
 const label = (terminal: Terminal, key: string) => terminal.labels?.[key] || null
 
@@ -129,6 +130,8 @@ export const herdrApp = Effect.gen(function* () {
   const terminalsOn = Effect.fnUntraced(function* (machine: string | null) {
     const args = machine ? ["exec", "--on", machine, "sh", "-c", LIST_SCRIPT] : ["exec", "sh", "-c", LIST_SCRIPT]
     const text = yield* hc(args)
+    if (!text.trim())
+      return yield* fail(`hc connect gave no answer${machine ? ` on ${machine}` : ""}; is hc on that core's PATH?`)
     const reply = yield* Schema.decodeUnknownEffect(ListReply)(text).pipe(
       Effect.mapError(() => fail(`hc answered something that is not a terminal list${machine ? ` on ${machine}` : ""}`))
     )

@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { Config } from "../Config.ts"
@@ -67,6 +71,34 @@ describe("herdr-app host", () => {
         ["mac-mini/review-desk/reviewer", "mac-mini/t12", "live", "unknown", true]
       ])
       expect(agents[0]?.resume).toEqual(["claude", "--resume", "s1"])
+    })
+  )
+
+  it.effect("finds hc in ~/.local/bin when the core's PATH does not have it, here and on other machines", () =>
+    Effect.gen(function* () {
+      const sent: Array<ReadonlyArray<string>> = []
+      yield* listWith({ here: reply([]), "mac-mini": reply([]) }, sent)
+      const scripts = sent.filter((args) => args[0] === "exec").map((args) => args.at(-1) ?? "")
+      expect(scripts).toHaveLength(2)
+      const home = mkdtempSync(join(tmpdir(), "reach-hc-"))
+      mkdirSync(join(home, ".local/bin"), { recursive: true })
+      writeFileSync(
+        join(home, ".local/bin/hc"),
+        "#!/bin/sh\ncat >/dev/null\nprintf '%s\\n' '{\"result\":{\"terminals\":[]}}'\n",
+        { mode: 0o755 }
+      )
+      const answers = scripts.map((script) =>
+        execFileSync("/bin/sh", ["-c", script], { env: { HOME: home, PATH: "/usr/bin:/bin" }, encoding: "utf8" }).trim()
+      )
+      rmSync(home, { recursive: true, force: true })
+      expect(answers).toEqual(['{"result":{"terminals":[]}}', '{"result":{"terminals":[]}}'])
+    })
+  )
+
+  it.effect("says hc gave no answer instead of calling an empty reply a bad list", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(listWith({ here: "" }))
+      expect(error.message).toContain("hc connect gave no answer")
     })
   )
 
