@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from "effect"
+import { Array, Context, Effect, Layer } from "effect"
 import type { Agent } from "./Agent.ts"
 import { Config } from "./Config.ts"
 import { type Host, HostError } from "./Host.ts"
@@ -8,7 +8,7 @@ import { tmux } from "./hosts/Tmux.ts"
 import { type Ambiguous, type BadAddress, type Ended, NotFound, parseTarget, pick, Taken } from "./Resolve.ts"
 
 type Listing = { readonly agents: ReadonlyArray<Agent>; readonly problems: ReadonlyArray<HostError> }
-type Unresolved = BadAddress | NotFound | Ambiguous | Ended
+export type Unresolved = BadAddress | NotFound | Ambiguous | Ended
 
 export class Directory extends Context.Service<
   Directory,
@@ -29,8 +29,8 @@ export class Directory extends Context.Service<
 
       const list = Effect.forEach(hosts, (host) => Effect.result(host.list), { concurrency: "unbounded" }).pipe(
         Effect.map((results) => ({
-          agents: results.flatMap((result) => (result._tag === "Success" ? result.success : [])),
-          problems: results.flatMap((result) => (result._tag === "Failure" ? [result.failure] : []))
+          agents: Array.flatten(Array.getSuccesses(results)),
+          problems: Array.getFailures(results)
         })),
         Effect.withSpan("Directory.list")
       )

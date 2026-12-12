@@ -1,7 +1,7 @@
-import { describe, expect, it } from "@effect/vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { type Agent, addressOf } from "./Agent.ts"
-import { parseTarget, pick } from "./Resolve.ts"
+import { Ambiguous, Ended, parseTarget, pick } from "./Resolve.ts"
 
 const agent = (
   space: string,
@@ -62,8 +62,8 @@ describe("pick", () => {
       const error = yield* Effect.flip(
         pick("sthdev/d/d", [agent("d", "d", "live", "t1"), agent("d", "d", "live", "t2")])
       )
-      expect(error._tag).toBe("Ambiguous")
-      expect(error._tag === "Ambiguous" && error.candidates).toEqual(["herdr-app:t1 (/w)", "herdr-app:t2 (/w)"])
+      assert.instanceOf(error, Ambiguous)
+      expect(error.candidates).toEqual(["herdr-app:t1 (/w)", "herdr-app:t2 (/w)"])
     })
   )
 
@@ -72,8 +72,8 @@ describe("pick", () => {
       const error = yield* Effect.flip(
         pick("sthdev/c/c", [agent("c", "c", "ended", "t3g", ["claude", "--resume", "s"])])
       )
-      expect(error._tag).toBe("Ended")
-      expect(error._tag === "Ended" && error.resume).toEqual(["claude", "--resume", "s"])
+      assert.instanceOf(error, Ended)
+      expect(error.resume).toEqual(["claude", "--resume", "s"])
     })
   )
 

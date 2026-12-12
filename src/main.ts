@@ -2,7 +2,8 @@ import { BunRuntime, BunServices } from "@effect/platform-bun"
 import { Cause, Console, Effect, Layer, Option, Predicate, Stdio, Stream } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import type { Agent } from "./Agent.ts"
-import { Directory } from "./Directory.ts"
+import { Directory, type Unresolved } from "./Directory.ts"
+import type { HostError } from "./Host.ts"
 import { Shell } from "./Shell.ts"
 import packageJson from "../package.json" with { type: "json" }
 
@@ -21,11 +22,13 @@ const row = (agent: Agent) =>
     agent.cwd
   ].join("\t")
 
-const failure = (asJson: boolean) => (error: { readonly _tag: string; readonly message: string }) =>
-  Effect.gen(function* () {
-    if (asJson) yield* Console.log(JSON.stringify({ error }))
-    return yield* Effect.fail(error)
-  })
+const failure =
+  (asJson: boolean) =>
+  <E extends Unresolved | HostError>(error: E) =>
+    Effect.gen(function* () {
+      if (asJson) yield* Console.log(JSON.stringify({ error }))
+      return yield* Effect.fail(error)
+    })
 
 const ls = Command.make("ls", { json }, ({ json }) =>
   Effect.gen(function* () {
@@ -113,7 +116,7 @@ const reach = Command.make("reach").pipe(
 
 const services = Directory.layer.pipe(Layer.provide(Shell.layer), Layer.provideMerge(BunServices.layer))
 
-const messageOf = (cause: Cause.Cause<unknown>) => {
+const messageOf = (cause: Cause.Cause<{ readonly message: string }>) => {
   const error = Cause.squash(cause)
   return Predicate.hasProperty(error, "message") && Predicate.isString(error.message) && error.message
     ? error.message
