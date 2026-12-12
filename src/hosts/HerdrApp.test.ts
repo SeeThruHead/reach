@@ -6,9 +6,11 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { Config } from "../Config.ts"
 import { Shell } from "../Shell.ts"
-import { herdrApp } from "./HerdrApp.ts"
+import { herdrApp, Terminal } from "./HerdrApp.ts"
 
-const terminal = (fields: Record<string, unknown>) => ({
+type WireTerminal = typeof Terminal.Encoded
+
+const terminal = (fields: Pick<WireTerminal, "address"> & Partial<WireTerminal>): WireTerminal => ({
   name: null,
   cwd: "/home/sth/code/x",
   state: "live",
@@ -16,7 +18,7 @@ const terminal = (fields: Record<string, unknown>) => ({
   ...fields
 })
 
-const reply = (terminals: ReadonlyArray<unknown>) => JSON.stringify({ result: { terminals } })
+const reply = (terminals: ReadonlyArray<WireTerminal>) => JSON.stringify({ result: { terminals } })
 
 const fakeShell = (byMachine: Record<string, string>, sent: Array<ReadonlyArray<string>>) =>
   Layer.succeed(

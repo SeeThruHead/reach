@@ -7,7 +7,7 @@ import { Shell } from "../Shell.ts"
 const HOST = "herdr-app"
 const SHELLS = ["zsh", "bash", "sh", "fish", "dash", "-zsh", "-bash"]
 
-const Terminal = Schema.Struct({
+export const Terminal = Schema.Struct({
   address: Schema.String,
   name: Schema.NullOr(Schema.String),
   cwd: Schema.NullOr(Schema.String),
